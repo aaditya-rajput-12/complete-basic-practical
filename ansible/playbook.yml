@@ -1,0 +1,64 @@
+- name: Simple K8s Setup (Docker + Minikube + kubectl + Helm)
+  hosts: servers
+  become: true
+
+  tasks:
+
+    # Install basic packages
+    - name: Install dependencies
+      apt:
+        name: [curl]
+        update_cache: yes
+
+    # Install Docker (quick way)
+    - name: Install Docker
+      shell: |
+        curl -fsSL https://get.docker.com | sh
+
+    - name: Start Docker
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Add ubuntu user to docker group
+      user:
+        name: ubuntu
+        groups: docker
+        append: yes
+
+    - name: Reset SSH connection to apply group changes
+      meta: reset_connection
+
+    # Install kubectl
+    - name: Install kubectl
+      shell: |
+        curl -LO https://dl.k8s.io/release/v1.29.0/bin/linux/amd64/kubectl
+        install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+
+    # Install Minikube
+    - name: Install Minikube
+      shell: |
+        curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+        install minikube-linux-amd64 /usr/local/bin/minikube
+
+    # Start Minikube
+    - name: Start Minikube
+      shell: minikube start --driver=docker
+      become_user: ubuntu
+
+    
+
+    # Install Helm
+    - name: Install Helm
+      shell: |
+        curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+    # Verify
+    - name: Check nodes
+      shell: kubectl get nodes
+      become_user: ubuntu
+      register: output
+
+    - debug:
+        var: output.stdout
